@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, Keyboard, TextInput } from 'react-native';
+import { Image, Pressable, Keyboard, TextInput, Platform } from 'react-native';
+import { createElement } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { Button, H1, H3, Paragraph, SizableText, XStack, YStack, ScrollView, Spinner, Slider } from '@blinkdotnew/mobile-ui';
 import { Sparkles, LogOut, WandSparkles } from '@blinkdotnew/mobile-ui';
@@ -20,6 +21,23 @@ const gallery = [
 function buildImagePrompt(scene: string, mood: string, fingersPerHand: number) {
   const total = fingersPerHand * 2;
   return `Create polished, original anime illustration of Hatsune Miku. Scene: ${scene}. Art direction: ${mood}, vivid cinematic lighting, expressive composition, high-detail professional illustration. CRITICAL ANATOMY REQUIREMENT: Every visible hand on Miku must have exactly ${fingersPerHand} distinct fingers, ${fingersPerHand} on each hand, ${total} fingers total across both hands. Clearly show all fingers, anatomically separated and countable. Do not hide hands, crop hands, add extra hands, or omit fingers.`;
+}
+
+function FingerCountSlider({ value, onValueChange }: { value: number; onValueChange: (value: number) => void }) {
+  if (Platform.OS === 'web') {
+    return createElement('input', {
+      type: 'range',
+      min: MIN_FINGERS_PER_HAND,
+      max: MAX_FINGERS_PER_HAND,
+      step: 1,
+      value,
+      'aria-label': 'Set fingers per hand',
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => onValueChange(Number(event.currentTarget.value)),
+      style: { width: '100%', height: 32, accentColor: aqua, cursor: 'pointer', background: 'transparent' },
+    });
+  }
+
+  return <Slider min={MIN_FINGERS_PER_HAND} max={MAX_FINGERS_PER_HAND} step={1} value={[value]} onValueChange={(values) => onValueChange(Math.round(values[0] ?? value))} accessibilityLabel="Set fingers per hand" />;
 }
 
 export default function Home() {
@@ -126,7 +144,7 @@ export default function Home() {
             <YStack gap="$2"><SizableText color="#C4D0D0" size="$2">Art direction</SizableText><XStack flexWrap="wrap" gap="$2">{moods.map((item) => <Pressable key={item} onPress={() => setMood(item)} style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: 22, backgroundColor: mood === item ? aqua : '#263436' }}><SizableText color={mood === item ? ink : '#D8E0E0'} size="$2" fontWeight="600">{item}</SizableText></Pressable>)}</XStack></YStack>
             <YStack backgroundColor="#102D2D" borderRadius={12} padding="$3" gap="$2">
               <XStack alignItems="center" justifyContent="space-between" gap="$2"><XStack alignItems="center" gap="$2"><Sparkles size={16} color={aqua} /><SizableText color="#B5EAE1" size="$2">Fingers per hand</SizableText></XStack><SizableText color={aqua} fontWeight="700" size="$3">{fingersPerHand} each · {fingersPerHand * 2} total</SizableText></XStack>
-              <Slider min={MIN_FINGERS_PER_HAND} max={MAX_FINGERS_PER_HAND} step={1} value={[fingersPerHand]} onValueChange={(values) => setFingersPerHand(Math.round(values[0] ?? 7))} accessibilityLabel="Set fingers per hand" />
+              <FingerCountSlider value={fingersPerHand} onValueChange={setFingersPerHand} />
               <XStack justifyContent="space-between"><SizableText color="#91BDB7" size="$1">{MIN_FINGERS_PER_HAND}</SizableText><SizableText color="#91BDB7" size="$1">{MAX_FINGERS_PER_HAND}</SizableText></XStack>
             </YStack>
             {error ? <Paragraph color="#FF8E8E">{error}</Paragraph> : null}
