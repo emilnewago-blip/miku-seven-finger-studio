@@ -11,6 +11,8 @@ const aqua = '#42F5D7';
 const ink = '#101719';
 const MIN_FINGERS_PER_HAND = 1;
 const MAX_FINGERS_PER_HAND = 12;
+const MIN_LEGS = 1;
+const MAX_LEGS = 8;
 const moods = ['Dreamy', 'Cyberpunk', 'Soft anime', 'Concert'];
 const gallery = [
   { title: 'Neon daydream', image: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85' },
@@ -18,9 +20,9 @@ const gallery = [
   { title: 'Midnight city', image: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85&sat=-25' },
 ];
 
-function buildImagePrompt(scene: string, mood: string, fingersPerHand: number) {
+function buildImagePrompt(scene: string, mood: string, fingersPerHand: number, legCount: number) {
   const total = fingersPerHand * 2;
-  return `Create polished, original anime illustration of Hatsune Miku. Scene: ${scene}. Art direction: ${mood}, vivid cinematic lighting, expressive composition, high-detail professional illustration. CRITICAL ANATOMY REQUIREMENT: Every visible hand on Miku must have exactly ${fingersPerHand} distinct fingers, ${fingersPerHand} on each hand, ${total} fingers total across both hands. Clearly show all fingers, anatomically separated and countable. Do not hide hands, crop hands, add extra hands, or omit fingers.`;
+  return `Create polished, original anime illustration of Hatsune Miku. Scene: ${scene}. Art direction: ${mood}, vivid cinematic lighting, expressive composition, high-detail professional illustration. CRITICAL ANATOMY REQUIREMENT: Every visible hand on Miku must have exactly ${fingersPerHand} distinct fingers, ${fingersPerHand} on each hand, ${total} fingers total across both hands. Clearly show all fingers, anatomically separated and countable. Miku must have exactly ${legCount} clearly visible legs. Do not hide or crop the requested limbs.`;
 }
 
 function FingerCountSlider({ value, onValueChange }: { value: number; onValueChange: (value: number) => void }) {
@@ -40,6 +42,18 @@ function FingerCountSlider({ value, onValueChange }: { value: number; onValueCha
   return <Slider min={MIN_FINGERS_PER_HAND} max={MAX_FINGERS_PER_HAND} step={1} value={[value]} onValueChange={(values) => onValueChange(Math.round(values[0] ?? value))} accessibilityLabel="Set fingers per hand" />;
 }
 
+function LegCountSlider({ value, onValueChange }: { value: number; onValueChange: (value: number) => void }) {
+  if (Platform.OS === 'web') {
+    return createElement('input', {
+      type: 'range', min: MIN_LEGS, max: MAX_LEGS, step: 1, value,
+      'aria-label': 'Set number of legs',
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => onValueChange(Number(event.currentTarget.value)),
+      style: { width: '100%', height: 32, accentColor: aqua, cursor: 'pointer', background: 'transparent' },
+    });
+  }
+  return <Slider min={MIN_LEGS} max={MAX_LEGS} step={1} value={[value]} onValueChange={(values) => onValueChange(Math.round(values[0] ?? value))} accessibilityLabel="Set number of legs" />;
+}
+
 export default function Home() {
   const [user, setUser] = useState<any>(null);
   const [loadingAuth, setLoadingAuth] = useState(true);
@@ -52,6 +66,7 @@ export default function Home() {
   const [prompt, setPrompt] = useState('Miku beneath a sky of floating glass flowers');
   const [mood, setMood] = useState('Dreamy');
   const [fingersPerHand, setFingersPerHand] = useState(7);
+  const [legCount, setLegCount] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
@@ -89,7 +104,7 @@ export default function Home() {
   const generate = async () => {
     Keyboard.dismiss();
     setBusy(true); setError('');
-    const promptText = buildImagePrompt(prompt, mood, fingersPerHand);
+    const promptText = buildImagePrompt(prompt, mood, fingersPerHand, legCount);
     try {
       const result = await blink.ai.generateImage({ prompt: promptText });
       setArt(result.data?.[0]?.url ?? '');
@@ -100,7 +115,7 @@ export default function Home() {
 
   const copyPrompt = async () => {
     try {
-      await Clipboard.setStringAsync(buildImagePrompt(prompt, mood, fingersPerHand));
+      await Clipboard.setStringAsync(buildImagePrompt(prompt, mood, fingersPerHand, legCount));
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch (e) {
@@ -146,6 +161,11 @@ export default function Home() {
               <XStack alignItems="center" justifyContent="space-between" gap="$2"><XStack alignItems="center" gap="$2"><Sparkles size={16} color={aqua} /><SizableText color="#B5EAE1" size="$2">Fingers per hand</SizableText></XStack><SizableText color={aqua} fontWeight="700" size="$3">{fingersPerHand} each · {fingersPerHand * 2} total</SizableText></XStack>
               <FingerCountSlider value={fingersPerHand} onValueChange={setFingersPerHand} />
               <XStack justifyContent="space-between"><SizableText color="#91BDB7" size="$1">{MIN_FINGERS_PER_HAND}</SizableText><SizableText color="#91BDB7" size="$1">{MAX_FINGERS_PER_HAND}</SizableText></XStack>
+            </YStack>
+            <YStack backgroundColor="#102D2D" borderRadius={12} padding="$3" gap="$2">
+              <XStack alignItems="center" justifyContent="space-between"><SizableText color="#B5EAE1" size="$2">Leg count</SizableText><SizableText color={aqua} fontWeight="700" size="$3">{legCount}</SizableText></XStack>
+              <LegCountSlider value={legCount} onValueChange={setLegCount} />
+              <XStack justifyContent="space-between"><SizableText color="#91BDB7" size="$1">{MIN_LEGS}</SizableText><SizableText color="#91BDB7" size="$1">{MAX_LEGS}</SizableText></XStack>
             </YStack>
             {error ? <Paragraph color="#FF8E8E">{error}</Paragraph> : null}
             <Button backgroundColor={aqua} color={ink} height={52} borderRadius={14} disabled={busy || !prompt.trim()} onPress={generate}>{busy ? 'Dreaming up your image…' : 'Generate artwork'}</Button>
