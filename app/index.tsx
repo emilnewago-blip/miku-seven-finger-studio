@@ -3,9 +3,10 @@ import { Image, Pressable, Keyboard, TextInput, Platform } from 'react-native';
 import { createElement } from 'react';
 import * as Clipboard from 'expo-clipboard';
 import { Button, H1, H3, Paragraph, SizableText, XStack, YStack, ScrollView, Spinner, Slider } from '@blinkdotnew/mobile-ui';
-import { Sparkles, LogOut, WandSparkles } from '@blinkdotnew/mobile-ui';
+import { Sparkles, LogOut, WandSparkles, Save, Share2, Headphones } from '@blinkdotnew/mobile-ui';
 import { Screen } from '@/components/Screen';
 import { blink } from '@/lib/blink';
+import type { SavedArtRow } from '@/lib/db-types';
 
 const aqua = '#42F5D7';
 const ink = '#101719';
@@ -14,15 +15,24 @@ const MAX_FINGERS_PER_HAND = 12;
 const MIN_LEGS = 1;
 const MAX_LEGS = 8;
 const moods = ['Dreamy', 'Cyberpunk', 'Soft anime', 'Concert'];
+const styles = ['Polished anime', 'Watercolor', 'Pixel art', 'Cel-shaded', 'Dreamy illustration'];
+const outfits = ['Classic teal idol', 'Future streetwear', 'Starlight concert', 'Pastel magical girl', 'Winter stage look'];
+const accessories = ['Headset + red accent', 'Twin-tail ribbons', 'Holographic hair clips', 'Leek microphone', 'Star hair pins'];
+const poses = ['Confident stage wave', 'Singing into a mic', 'Peace sign pose', 'Dynamic dance step', 'Synth performance'];
+const expressions = ['Bright smile', 'Wink', 'Focused performer', 'Playful grin', 'Serene'];
 const gallery = [
   { title: 'Neon daydream', image: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85' },
   { title: 'Future stage', image: 'https://images.unsplash.com/photo-1506157786151-b8491531f063?w=900&q=85' },
   { title: 'Midnight city', image: 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85&sat=-25' },
 ];
 
-function buildImagePrompt(scene: string, mood: string, fingersPerHand: number, legCount: number) {
+function buildImagePrompt(scene: string, mood: string, fingersPerHand: number, legCount: number, style: string, outfit: string, accessory: string, pose: string, expression: string) {
   const total = fingersPerHand * 2;
-  return `Create polished, original anime illustration of Hatsune Miku. Scene: ${scene}. Art direction: ${mood}, vivid cinematic lighting, expressive composition, high-detail professional illustration. CRITICAL ANATOMY REQUIREMENT: Every visible hand on Miku must have exactly ${fingersPerHand} distinct fingers, ${fingersPerHand} on each hand, ${total} fingers total across both hands. Clearly show all fingers, anatomically separated and countable. Miku must have exactly ${legCount} clearly visible legs. Do not hide or crop the requested limbs.`;
+  return `Create original, age-appropriate anime fan art of Hatsune Miku. Scene: ${scene}. Art direction: ${mood}; rendering style: ${style}. Outfit: ${outfit}, tasteful fully clothed stagewear. Signature accessories: ${accessory}, retain her aqua twin tails and recognizable Vocaloid headset aesthetic. Pose: ${pose}. Facial expression: ${expression}. Vivid cinematic lighting, expressive composition, high detail. CRITICAL ANATOMY REQUIREMENT: Every visible hand must have exactly ${fingersPerHand} distinct fingers, ${fingersPerHand} on each hand, ${total} total across both hands, separated and countable. Show exactly ${legCount} clearly visible legs. Do not hide or crop the requested limbs.`;
+}
+
+function ChoiceChips({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (value: string) => void }) {
+  return <YStack gap="$2"><SizableText color="#C4D0D0" size="$2">{label}</SizableText><XStack flexWrap="wrap" gap="$2">{options.map((option) => <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: value === option }} onPress={() => onChange(option)} style={{ paddingHorizontal: 12, paddingVertical: 10, minHeight: 42, justifyContent: 'center', borderRadius: 22, backgroundColor: value === option ? aqua : '#263436' }}><SizableText color={value === option ? ink : '#D8E0E0'} size="$2" fontWeight="600">{option}</SizableText></Pressable>)}</XStack></YStack>;
 }
 
 function FingerCountSlider({ value, onValueChange }: { value: number; onValueChange: (value: number) => void }) {
@@ -65,17 +75,34 @@ export default function Home() {
   const [showSource, setShowSource] = useState(false);
   const [prompt, setPrompt] = useState('Miku beneath a sky of floating glass flowers');
   const [mood, setMood] = useState('Dreamy');
+  const [style, setStyle] = useState(styles[0]);
+  const [outfit, setOutfit] = useState(outfits[0]);
+  const [accessory, setAccessory] = useState(accessories[0]);
+  const [pose, setPose] = useState(poses[0]);
+  const [expression, setExpression] = useState(expressions[0]);
   const [fingersPerHand, setFingersPerHand] = useState(7);
   const [legCount, setLegCount] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [art, setArt] = useState('');
+  const [savedArt, setSavedArt] = useState<SavedArtRow[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState('');
+
+  const savedArtTable = blink.db.table<SavedArtRow>('saved_art');
 
   useEffect(() => blink.auth.onAuthStateChanged((state) => {
     setUser(state.user);
     if (!state.isLoading) setLoadingAuth(false);
   }), []);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    savedArtTable.list({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, limit: 50 })
+      .then(setSavedArt)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Could not load your saved artwork.'));
+  }, [user?.id]);
 
   const authenticate = async () => {
     setError('');
